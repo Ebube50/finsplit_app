@@ -1,0 +1,823 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}</style>
+<title>FinSplit</title>
+<meta name="claude:search" content="FinSplit is a budgeting calculator. You enter an amount, choose how many ways to split it, and set each share as a percentage or an exact amount. It shows the result as a bar and a list, and downloads the split as an Excel sheet with live formulas. It has Split, Help and Settings sections with light and dark mode. Similar to a 50/30/20 budget calculator or an income allocation tool.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* Layout: a calm two-panel workbench. Inputs on the left, the live result on the right.
+   Colour carries meaning: each category keeps one hue in the rows, the bar and the list. */
+:root {
+  --bg: #F2F6F3;
+  --surface: #FFFFFF;
+  --surface-2: #E8EFEA;
+  --ink: #10201A;
+  --muted: #4D6058;
+  --line: #CFDAD3;
+  --accent: #0E7C66;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #D5EDE5;
+  --good: #0B6B3A;
+  --good-bg: #D6EFDF;
+  --warn: #8A5200;
+  --warn-bg: #FAE9C8;
+  --bad: #A8301B;
+  --bad-bg: #FADED8;
+  --c1: #0E7C66; --c2: #2F6BD8; --c3: #C98A1B; --c4: #C2477A;
+  --c5: #7357C9; --c6: #5B6B73; --c7: #D1553A; --c8: #7C9A1F;
+  --font-display: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0B1310; --surface: #131E19; --surface-2: #1A2822; --ink: #E7F1EC; --muted: #9DB2A8;
+    --line: #27382F; --accent: #3DD6A8; --accent-ink: #06231A; --accent-soft: #16372C;
+    --good: #6FE3A3; --good-bg: #12331F; --warn: #F0B24B; --warn-bg: #352709;
+    --bad: #FF9C86; --bad-bg: #3A1812;
+    --c1: #3DD6A8; --c2: #6B9BFF; --c3: #F0B24B; --c4: #F07FAE;
+    --c5: #A58CFF; --c6: #9FB0B8; --c7: #FF8A6B; --c8: #B9D44A;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0B1310; --surface: #131E19; --surface-2: #1A2822; --ink: #E7F1EC; --muted: #9DB2A8;
+  --line: #27382F; --accent: #3DD6A8; --accent-ink: #06231A; --accent-soft: #16372C;
+  --good: #6FE3A3; --good-bg: #12331F; --warn: #F0B24B; --warn-bg: #352709;
+  --bad: #FF9C86; --bad-bg: #3A1812;
+  --c1: #3DD6A8; --c2: #6B9BFF; --c3: #F0B24B; --c4: #F07FAE;
+  --c5: #A58CFF; --c6: #9FB0B8; --c7: #FF8A6B; --c8: #B9D44A;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.5;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 56px;
+}
+.shell { max-width: 1080px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; margin: 0; text-wrap: balance; }
+p { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Header and tabs */
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-display); font-weight: 700; font-size: 22px; letter-spacing: -0.01em; }
+.tabs { display: flex; gap: 4px; background: var(--surface-2); padding: 4px; border-radius: 12px; }
+.tab { border: 0; background: transparent; padding: 8px 18px; border-radius: 9px; font-weight: 500; color: var(--muted); }
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+
+.view { padding-top: 26px; }
+.view-head { display: flex; flex-direction: column; gap: 6px; margin-bottom: 22px; }
+.view-head h1 { font-size: clamp(26px, 4.5vw, 34px); letter-spacing: -0.02em; }
+.view-head p { color: var(--muted); max-width: 60ch; }
+
+/* Split layout */
+.grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; min-width: 0; }
+.card h2 { font-size: 18px; margin-bottom: 16px; }
+
+.fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: end; }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field > label, .cap { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.inp {
+  width: 100%; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; font-variant-numeric: tabular-nums;
+}
+.inp:hover { border-color: var(--muted); }
+.num { font-family: var(--font-mono); text-align: right; }
+.group { display: flex; min-width: 0; }
+.group select { border-right: 0; border-radius: 10px 0 0 10px; width: 62px; padding-inline: 8px; background: var(--surface-2); font-weight: 600; }
+.group .inp:last-child { border-radius: 0 10px 10px 0; font-size: 18px; }
+.stepper { display: flex; align-items: stretch; }
+.stepper button { width: 40px; border: 1px solid var(--line); background: var(--surface-2); font-size: 18px; line-height: 1; }
+.stepper button:first-child { border-radius: 10px 0 0 10px; }
+.stepper button:last-child { border-radius: 0 10px 10px 0; }
+.stepper input { width: 56px; text-align: center; border-radius: 0; border-inline: 0; -moz-appearance: textfield; font-family: var(--font-mono); }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 20px; align-items: center; }
+.chips .lab { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); margin-right: 4px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 6px 13px; font-size: 13px; font-weight: 500; }
+.chip:hover { border-color: var(--accent); color: var(--accent); }
+
+.rows-head, .row { display: grid; grid-template-columns: minmax(0, 1.4fr) 100px minmax(0, 1fr) 36px; gap: 10px; align-items: center; }
+.rows-head { padding-bottom: 6px; }
+.rows-head span { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.rows-head span:nth-child(2), .rows-head span:nth-child(3) { text-align: right; }
+.rows { display: flex; flex-direction: column; gap: 8px; }
+.row .cell { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.row .cap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.namewrap { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dot { flex: none; width: 12px; height: 12px; border-radius: 4px; }
+.rm { width: 36px; height: 36px; border: 1px solid transparent; background: transparent; border-radius: 10px; color: var(--muted); display: grid; place-items: center; }
+.rm:hover { border-color: var(--line); color: var(--bad); }
+.rm[hidden] { display: none; }
+.pctwrap { position: relative; }
+.pctwrap .inp { padding-right: 26px; }
+.pctwrap::after { content: "%"; position: absolute; right: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); font-family: var(--font-mono); pointer-events: none; }
+
+.sumline { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.sumline .sums { font-family: var(--font-mono); font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; }
+.pill.good { background: var(--good-bg); color: var(--good); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+
+/* Result */
+.result .label { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.big { font-family: var(--font-display); font-weight: 700; font-size: clamp(30px, 6vw, 42px); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; margin: 4px 0 16px; }
+.bar { display: flex; gap: 2px; height: 20px; border-radius: 10px; overflow: hidden; background: var(--surface-2); }
+.seg { flex-basis: 0; min-width: 0; }
+.seg.free { background: repeating-linear-gradient(135deg, var(--line) 0 5px, transparent 5px 10px); }
+.res { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-direction: column; }
+.res li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.res li:last-child { border-bottom: 0; }
+.res .nm { overflow-wrap: anywhere; font-weight: 500; }
+.res .pc { color: var(--muted); font-family: var(--font-mono); font-size: 13px; text-align: right; min-width: 56px; }
+.res .am { font-family: var(--font-mono); font-weight: 500; text-align: right; min-width: 96px; overflow-wrap: anywhere; }
+.res li.empty { display: block; color: var(--muted); }
+.dl { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 9px; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 12px; padding: 13px 18px; font-weight: 600; }
+.btn:hover { filter: brightness(1.06); }
+.btn:disabled { opacity: .5; cursor: not-allowed; filter: none; }
+.hint { font-size: 13px; color: var(--muted); }
+
+/* Help */
+.prose { max-width: 70ch; display: flex; flex-direction: column; gap: 28px; }
+.prose h2 { font-size: 21px; margin-bottom: 10px; }
+.prose p, .prose li { color: var(--muted); }
+.prose p + p { margin-top: 10px; }
+.prose strong { color: var(--ink); font-weight: 600; }
+.steps { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 12px; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; }
+.steps li::before { content: counter(s); width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft); color: var(--accent); font-weight: 700; display: grid; place-items: center; font-family: var(--font-mono); }
+.example { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; font-family: var(--font-mono); font-size: 13px; color: var(--ink); overflow-x: auto; white-space: pre; }
+details { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; }
+details + details { margin-top: 8px; }
+summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+details p { margin-top: 8px; }
+
+/* Settings */
+.setting { max-width: 560px; }
+.seg-control { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.opt { position: relative; }
+.opt input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+.opt span { display: flex; flex-direction: column; gap: 8px; align-items: center; padding: 14px 8px; border: 1px solid var(--line); border-radius: 12px; font-weight: 500; background: var(--surface); }
+.opt input:checked + span { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.opt input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+.swatch { width: 44px; height: 28px; border-radius: 7px; border: 1px solid var(--line); }
+.sw-light { background: linear-gradient(90deg, #F2F6F3 60%, #0E7C66 60%); }
+.sw-dark { background: linear-gradient(90deg, #0B1310 60%, #3DD6A8 60%); }
+.sw-sys { background: linear-gradient(135deg, #F2F6F3 50%, #0B1310 50%); }
+.about { margin-top: 22px; }
+
+/* About */
+.about-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; max-width: 900px; }
+.about-grid .support { grid-column: 1 / -1; }
+.copy { color: var(--muted); }
+.copy strong { color: var(--ink); font-weight: 600; }
+.sub { font-size: 15px; margin: 20px 0 6px; }
+.contact { list-style: none; margin: 14px 0 0; padding: 0; display: flex; flex-direction: column; }
+.contact li { display: grid; grid-template-columns: 130px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.contact .k { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.contact .v { overflow-wrap: anywhere; user-select: all; }
+.contact .v.mono { font-family: var(--font-mono); font-size: 16px; letter-spacing: 0.04em; }
+.copybtn { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 5px 12px; font-size: 13px; font-weight: 500; }
+.copybtn:hover { border-color: var(--accent); color: var(--accent); }
+.support .hint { margin-top: 12px; }
+
+@media (max-width: 880px) {
+  .grid, .about-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .card { padding: 16px; }
+  .fields { grid-template-columns: minmax(0, 1fr); }
+  .rows-head { display: none; }
+  .row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .row .name { grid-column: 1 / -1; }
+  .row .cap { position: static; width: auto; height: auto; clip: auto; overflow: visible; }
+  .row .rm { grid-column: 3; grid-row: 2; align-self: end; }
+  .tabs { width: 100%; }
+  .tab { flex: 1; padding-inline: 6px; font-size: 14px; }
+  .contact li { grid-template-columns: minmax(0, 1fr) auto; }
+  .contact .k { grid-column: 1 / -1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .seg { transition: flex-grow .25s ease; }
+}
+</style>
+
+<div class="shell">
+  <header class="top">
+    <div class="brand">
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+        <rect x="2" y="4" width="24" height="6" rx="3" fill="var(--c1)"/>
+        <rect x="2" y="12" width="15" height="6" rx="3" fill="var(--c2)"/>
+        <rect x="2" y="20" width="8" height="6" rx="3" fill="var(--c3)"/>
+      </svg>
+      FinSplit
+    </div>
+    <nav class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" id="tab-split" data-view="split" aria-selected="true" aria-controls="view-split">Split</button>
+      <button class="tab" role="tab" id="tab-help" data-view="help" aria-selected="false" aria-controls="view-help" tabindex="-1">Help</button>
+      <button class="tab" role="tab" id="tab-settings" data-view="settings" aria-selected="false" aria-controls="view-settings" tabindex="-1">Settings</button>
+      <button class="tab" role="tab" id="tab-about" data-view="about" aria-selected="false" aria-controls="view-about" tabindex="-1">About</button>
+    </nav>
+  </header>
+
+  <!-- SPLIT -->
+  <main class="view" id="view-split" role="tabpanel" aria-labelledby="tab-split">
+    <div class="view-head">
+      <h1>Split an amount</h1>
+      <p>Decide where your money goes before you spend it. Set each share as a percentage or an exact amount.</p>
+    </div>
+    <div class="grid">
+      <section class="card" aria-labelledby="plan-h">
+        <h2 id="plan-h">Your plan</h2>
+        <div class="fields">
+          <div class="field">
+            <label for="amount">Amount to split</label>
+            <div class="group">
+              <select id="cur" class="inp" aria-label="Currency symbol">
+                <option value="₦">₦</option><option value="$">$</option><option value="£">£</option><option value="€">€</option><option value="GH₵">GH₵</option><option value="KSh">KSh</option><option value="R">R</option>
+              </select>
+              <input id="amount" class="inp num" type="text" inputmode="decimal" autocomplete="off" placeholder="0.00">
+            </div>
+          </div>
+          <div class="field">
+            <label for="n">Number of ways</label>
+            <div class="stepper">
+              <button type="button" id="less" aria-label="Fewer ways">−</button>
+              <input id="n" class="inp" type="number" min="1" max="20" step="1" inputmode="numeric">
+              <button type="button" id="more" aria-label="More ways">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chips" role="group" aria-label="Quick setups">
+          <span class="lab">Start from</span>
+          <button type="button" class="chip" data-preset="rule">50 / 30 / 20</button>
+          <button type="button" class="chip" data-preset="four">Save · Invest · Spend · Give</button>
+          <button type="button" class="chip" data-preset="even">Split evenly</button>
+        </div>
+
+        <div class="rows-head" aria-hidden="true"><span>Category</span><span>Percent</span><span>Amount</span><span></span></div>
+        <div class="rows" id="rows"></div>
+
+        <div class="sumline">
+          <div class="sums" id="sums"></div>
+          <span class="pill good" id="status"></span>
+        </div>
+      </section>
+
+      <section class="card result" aria-labelledby="res-h">
+        <h2 id="res-h" class="sr">Result</h2>
+        <div class="label">Total to split</div>
+        <div class="big" id="bigTotal">0.00</div>
+        <div class="bar" id="bar" role="img" aria-label="Share of each category"></div>
+        <ul class="res" id="res"></ul>
+        <div class="dl">
+          <button type="button" class="btn" id="dlBtn">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg>
+            Download as Excel
+          </button>
+          <p class="hint" id="dlMsg" role="status">Saves an .xlsx sheet with live formulas.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- HELP -->
+  <main class="view" id="view-help" role="tabpanel" aria-labelledby="tab-help" hidden>
+    <div class="view-head">
+      <h1>How FinSplit works</h1>
+      <p>FinSplit turns one amount into a plan. It does the arithmetic so you can focus on the choices.</p>
+    </div>
+    <div class="prose">
+      <section>
+        <h2>Make a split in five steps</h2>
+        <ol class="steps">
+          <li><p><strong>Enter the amount.</strong> Type the money you want to divide, such as a salary or a monthly allowance. Pick the currency symbol next to it.</p></li>
+          <li><p><strong>Choose the number of ways.</strong> Use the + and − buttons, or type a number from 1 to 20. Each way becomes a row, such as Savings or Rent.</p></li>
+          <li><p><strong>Name each row and give it a share.</strong> Type a percentage, or type an exact amount. The other box fills itself.</p></li>
+          <li><p><strong>Check the status.</strong> The green badge appears when the shares add up to exactly 100%. An amber badge shows how much is left to assign. A red badge means you went over.</p></li>
+          <li><p><strong>Download the sheet.</strong> Press Download as Excel to save the split as an .xlsx file.</p></li>
+        </ol>
+      </section>
+
+      <section>
+        <h2>Percent or amount</h2>
+        <p>Every row has both boxes, and they stay in step. Change the percent and the amount updates. Change the amount and the percent updates. If you change the total at the top, each amount is recalculated from its percent.</p>
+        <p style="margin-top:12px">Here is the arithmetic for a ₦500,000 split:</p>
+        <div class="example" style="margin-top:8px">Savings   20%   →   500,000 × 20 ÷ 100 = ₦100,000
+Rent      35%   →   500,000 × 35 ÷ 100 = ₦175,000</div>
+      </section>
+
+      <section>
+        <h2>Quick setups</h2>
+        <p><strong>50 / 30 / 20</strong> puts half on needs, 30% on wants and 20% on savings. <strong>Save · Invest · Spend · Give</strong> uses 20, 20, 50 and 10. <strong>Split evenly</strong> divides 100% equally across your current rows. Each setup only fills the rows. You can rename and adjust everything afterwards.</p>
+      </section>
+
+      <section>
+        <h2>The Excel file</h2>
+        <p>The sheet lists your total, each category, its percentage and its amount, plus a total row and an unallocated row that should read zero. The amounts are formulas. Open the file in Excel or Google Sheets, change the total or any percentage, and the amounts recalculate.</p>
+      </section>
+
+      <section>
+        <h2>Common questions</h2>
+        <details>
+          <summary>My amounts are off by a few kobo.</summary>
+          <p>Each amount is rounded to two decimal places. When a share like 33.33% does not divide cleanly, the rounded amounts can differ from the total by a cent or a kobo. The percentages are what FinSplit treats as exact.</p>
+        </details>
+        <details>
+          <summary>What if the percentages do not add up to 100?</summary>
+          <p>The status badge tells you how much is left or how much you are over, and the bar shows unassigned money as stripes. You can still download the sheet. Its unallocated row shows the difference.</p>
+        </details>
+        <details>
+          <summary>Does the currency symbol convert money?</summary>
+          <p>No. It only changes the symbol shown and the number format in the Excel file.</p>
+        </details>
+        <details>
+          <summary>Are my numbers saved or sent anywhere?</summary>
+          <p>FinSplit does all its work in your browser. Your last split is remembered on this device when the browser allows it, and nothing is sent to a server.</p>
+        </details>
+        <details>
+          <summary>Can I use more than 20 categories?</summary>
+          <p>No. Twenty is the limit, which keeps the bar and the list readable.</p>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <!-- SETTINGS -->
+  <main class="view" id="view-settings" role="tabpanel" aria-labelledby="tab-settings" hidden>
+    <div class="view-head">
+      <h1>Settings</h1>
+      <p>Choose how FinSplit looks.</p>
+    </div>
+    <section class="card setting">
+      <h2>Appearance</h2>
+      <p class="hint">System follows your device's light or dark setting.</p>
+      <div class="seg-control" role="radiogroup" aria-label="Theme">
+        <label class="opt"><input type="radio" name="theme" value="light"><span><i class="swatch sw-light"></i>Light</span></label>
+        <label class="opt"><input type="radio" name="theme" value="dark"><span><i class="swatch sw-dark"></i>Dark</span></label>
+        <label class="opt"><input type="radio" name="theme" value="system"><span><i class="swatch sw-sys"></i>System</span></label>
+      </div>
+      <p class="hint about">FinSplit keeps your numbers on this device.</p>
+    </section>
+  </main>
+
+  <!-- ABOUT -->
+  <main class="view" id="view-about" role="tabpanel" aria-labelledby="tab-about" hidden>
+    <div class="view-head">
+      <h1>About FinSplit</h1>
+      <p>A small tool for planning where your money goes.</p>
+    </div>
+    <div class="about-grid">
+      <section class="card">
+        <h2>The app</h2>
+        <p class="copy">FinSplit helps you divide an amount of money into parts, such as savings, investments, spending and giving. You set each share as a percentage or an exact amount, see the result straight away, and download it as an Excel sheet you can keep or adjust. It is free to use and runs entirely in your browser.</p>
+      </section>
+
+      <section class="card">
+        <h2>The developer</h2>
+        <p class="copy"><strong>Ebube Emmanuel Nnaemeka</strong> is a civil engineering graduate (B.Eng, Nnamdi Azikiwe University, Awka) with HSE Level 1 to 3 certification and virtual assistant training. He built FinSplit to make everyday budgeting maths quick and clear for anyone, and he is growing his career in engineering and digital tools.</p>
+        <h3 class="sub">Get in touch</h3>
+        <ul class="contact">
+          <li><span class="k">Email</span><span class="v" id="c-email">ebubennaemeka@gmail.com</span><button type="button" class="copybtn" data-copy="c-email">Copy</button></li>
+          <li><span class="k">Phone / WhatsApp</span><span class="v" id="c-phone">+2348162335647</span><button type="button" class="copybtn" data-copy="c-phone">Copy</button></li>
+        </ul>
+      </section>
+
+      <section class="card support">
+        <h2>Buy me a coffee</h2>
+        <p class="copy">If FinSplit saved you time and you would like to say thanks, you can send a small gift. It is entirely optional, and the app stays free either way.</p>
+        <ul class="contact">
+          <li><span class="k">Bank</span><span class="v" id="s-bank">Palmpay</span></li>
+          <li><span class="k">Account name</span><span class="v" id="s-name">Ebube Nnaemeka</span></li>
+          <li><span class="k">Account number</span><span class="v mono" id="s-acct">8162335647</span><button type="button" class="copybtn" data-copy="s-acct">Copy</button></li>
+        </ul>
+        <p class="hint" id="copyMsg" role="status">Thank you for the support.</p>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s) { return document.querySelector(s); };
+  var CURS = ['₦', '$', '£', '€', 'GH₵', 'KSh', 'R'];
+  var PRESETS = {
+    rule: [['Needs', 50], ['Wants', 30], ['Savings', 20]],
+    four: [['Savings', 20], ['Investments', 20], ['Spending', 50], ['Giving', 10]]
+  };
+  var LS = 'finsplit.v1', LS_THEME = 'finsplit.theme';
+  var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+  /* ---------- helpers ---------- */
+  function num(s) { var n = parseFloat(String(s).replace(/[^0-9.]/g, '')); return isFinite(n) ? n : 0; }
+  function round2(x) { return Math.round((x + Number.EPSILON) * 100) / 100; }
+  function fmt(x) { return x.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function ps(v) { return String(+(+v).toFixed(2)); }
+  function clamp(v, a, b) { return Math.min(b, Math.max(a, v)); }
+
+  /* ---------- state ---------- */
+  function defaults() { return { amount: 500000, cur: '₦', rows: PRESETS.rule.map(function (p) { return { name: p[0], pct: p[1] }; }) }; }
+  function load() {
+    try {
+      var s = JSON.parse(localStorage.getItem(LS));
+      if (s && Array.isArray(s.rows) && s.rows.length && s.rows.length <= 20 && isFinite(s.amount) &&
+          s.rows.every(function (r) { return typeof r.name === 'string' && isFinite(r.pct); })) {
+        return {
+          amount: Math.max(0, +s.amount),
+          cur: CURS.indexOf(s.cur) > -1 ? s.cur : '₦',
+          rows: s.rows.map(function (r) { return { name: r.name.slice(0, 40), pct: Math.max(0, +r.pct) }; })
+        };
+      }
+    } catch (e) {}
+    return null;
+  }
+  function save() { try { localStorage.setItem(LS, JSON.stringify(state)); } catch (e) {} }
+  var state = load() || defaults();
+
+  /* ---------- elements ---------- */
+  var elAmount = $('#amount'), elCur = $('#cur'), elN = $('#n'), elRows = $('#rows');
+  var elSums = $('#sums'), elStatus = $('#status'), elBig = $('#bigTotal'), elBar = $('#bar'), elRes = $('#res');
+  var elDl = $('#dlBtn'), elMsg = $('#dlMsg');
+  var DL_DEFAULT = 'Saves an .xlsx sheet with live formulas.';
+
+  /* ---------- calculation ---------- */
+  function calc() {
+    var amt = Math.max(0, state.amount || 0);
+    var amounts = state.rows.map(function (r) { return round2(amt * r.pct / 100); });
+    var sumPct = state.rows.reduce(function (a, r) { return a + r.pct; }, 0);
+    var sumAmt = round2(amounts.reduce(function (a, b) { return a + b; }, 0));
+    return { amt: amt, amounts: amounts, sumPct: sumPct, sumAmt: sumAmt };
+  }
+
+  /* ---------- rows ---------- */
+  function buildRows() {
+    elRows.textContent = '';
+    state.rows.forEach(function (r, i) {
+      var row = document.createElement('div');
+      row.className = 'row';
+      row.dataset.i = i;
+      row.innerHTML =
+        '<label class="cell name"><span class="cap">Category</span><span class="namewrap"><span class="dot"></span>' +
+        '<input class="inp" data-f="name" type="text" maxlength="40" placeholder="Category name" autocomplete="off"></span></label>' +
+        '<label class="cell"><span class="cap">Percent</span><span class="pctwrap"><input class="inp num" data-f="pct" type="text" inputmode="decimal" autocomplete="off"></span></label>' +
+        '<label class="cell"><span class="cap">Amount</span><input class="inp num" data-f="amt" type="text" inputmode="decimal" autocomplete="off"></label>' +
+        '<button type="button" class="rm" data-rm="1" aria-label="Remove this category"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+      row.querySelector('.dot').style.background = 'var(--c' + (i % 8 + 1) + ')';
+      row.querySelector('[data-f=name]').value = r.name;
+      row.querySelector('[data-f=name]').setAttribute('aria-label', 'Category ' + (i + 1) + ' name');
+      row.querySelector('[data-f=pct]').setAttribute('aria-label', 'Category ' + (i + 1) + ' percent');
+      row.querySelector('[data-f=amt]').setAttribute('aria-label', 'Category ' + (i + 1) + ' amount');
+      row.querySelector('.rm').hidden = state.rows.length < 2;
+      elRows.appendChild(row);
+    });
+    elN.value = state.rows.length;
+  }
+
+  function refresh() {
+    var c = calc();
+    var active = document.activeElement;
+    // keep row inputs in step, except the one being typed in
+    Array.prototype.forEach.call(elRows.children, function (row, i) {
+      var p = row.querySelector('[data-f=pct]'), a = row.querySelector('[data-f=amt]');
+      if (p !== active) p.value = ps(state.rows[i].pct);
+      if (a !== active) a.value = fmt(c.amounts[i]);
+    });
+    if (elAmount !== active) elAmount.value = state.amount ? fmt(state.amount) : '';
+
+    // totals and status
+    elSums.textContent = ps(c.sumPct) + '% · ' + state.cur + fmt(c.sumAmt);
+    var diff = Math.round((100 - c.sumPct) * 10000) / 10000;
+    var leftAmt = round2(c.amt * Math.abs(diff) / 100);
+    elStatus.className = 'pill';
+    if (Math.abs(diff) < 0.005) { elStatus.classList.add('good'); elStatus.textContent = 'Fully allocated'; }
+    else if (diff > 0) { elStatus.classList.add('warn'); elStatus.textContent = ps(diff) + '% left to assign (' + state.cur + fmt(leftAmt) + ')'; }
+    else { elStatus.classList.add('bad'); elStatus.textContent = 'Over by ' + ps(-diff) + '% (' + state.cur + fmt(leftAmt) + ')'; }
+
+    // result panel
+    elBig.textContent = state.cur + fmt(c.amt);
+    elBar.textContent = '';
+    state.rows.forEach(function (r, i) {
+      var s = document.createElement('span');
+      s.className = 'seg';
+      s.style.flexGrow = r.pct;
+      s.style.background = 'var(--c' + (i % 8 + 1) + ')';
+      elBar.appendChild(s);
+    });
+    if (diff > 0.005) {
+      var f = document.createElement('span');
+      f.className = 'seg free';
+      f.style.flexGrow = diff;
+      elBar.appendChild(f);
+    }
+    elRes.textContent = '';
+    if (c.amt <= 0) {
+      var e = document.createElement('li');
+      e.className = 'empty';
+      e.textContent = 'Enter an amount to see how it divides.';
+      elRes.appendChild(e);
+    } else {
+      state.rows.forEach(function (r, i) {
+        var li = document.createElement('li');
+        var d = document.createElement('i'); d.className = 'dot'; d.style.background = 'var(--c' + (i % 8 + 1) + ')';
+        var n = document.createElement('span'); n.className = 'nm'; n.textContent = r.name || 'Untitled';
+        var p = document.createElement('span'); p.className = 'pc'; p.textContent = ps(r.pct) + '%';
+        var a = document.createElement('span'); a.className = 'am'; a.textContent = state.cur + fmt(c.amounts[i]);
+        li.append(d, n, p, a);
+        elRes.appendChild(li);
+      });
+    }
+    elDl.disabled = c.amt <= 0;
+    if (c.amt <= 0) elMsg.textContent = 'Enter an amount to enable the download.';
+    else if (elMsg.dataset.busy !== '1' && elMsg.dataset.custom !== '1') elMsg.textContent = DL_DEFAULT;
+    save();
+  }
+
+  function setCount(n) {
+    n = clamp(Math.round(n) || 1, 1, 20);
+    while (state.rows.length > n) state.rows.pop();
+    while (state.rows.length < n) state.rows.push({ name: 'Category ' + (state.rows.length + 1), pct: 0 });
+    buildRows(); refresh();
+  }
+
+  /* ---------- events ---------- */
+  elAmount.addEventListener('input', function () { state.amount = num(elAmount.value); refresh(); });
+  elAmount.addEventListener('blur', function () { elAmount.value = state.amount ? fmt(state.amount) : ''; });
+  elCur.addEventListener('change', function () { state.cur = elCur.value; refresh(); });
+  elN.addEventListener('change', function () { setCount(parseInt(elN.value, 10)); });
+  $('#less').addEventListener('click', function () { setCount(state.rows.length - 1); });
+  $('#more').addEventListener('click', function () { setCount(state.rows.length + 1); });
+
+  elRows.addEventListener('input', function (ev) {
+    var t = ev.target, f = t.dataset.f; if (!f) return;
+    var i = +t.closest('.row').dataset.i;
+    if (f === 'name') state.rows[i].name = t.value;
+    else if (f === 'pct') state.rows[i].pct = num(t.value);
+    else if (f === 'amt') state.rows[i].pct = state.amount > 0 ? num(t.value) / state.amount * 100 : 0;
+    refresh();
+  });
+  elRows.addEventListener('focusout', function (ev) {
+    var t = ev.target; if (!t.dataset || !t.dataset.f || t.dataset.f === 'name') return;
+    var i = +t.closest('.row').dataset.i, c = calc();
+    t.value = t.dataset.f === 'pct' ? ps(state.rows[i].pct) : fmt(c.amounts[i]);
+  });
+  elRows.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-rm]'); if (!b || state.rows.length < 2) return;
+    state.rows.splice(+b.closest('.row').dataset.i, 1);
+    buildRows(); refresh();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-preset]'), function (b) {
+    b.addEventListener('click', function () {
+      var k = b.dataset.preset;
+      if (k === 'even') {
+        var n = state.rows.length;
+        state.rows.forEach(function (r) { r.pct = 100 / n; });
+      } else {
+        state.rows = PRESETS[k].map(function (p) { return { name: p[0], pct: p[1] }; });
+      }
+      buildRows(); refresh();
+    });
+  });
+
+  /* ---------- tabs ---------- */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab'));
+  function show(id) {
+    tabs.forEach(function (t) {
+      var on = t.dataset.view === id;
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById('view-' + t.dataset.view).hidden = !on;
+    });
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener('click', function () { show(t.dataset.view); });
+    t.addEventListener('keydown', function (ev) {
+      var d = ev.key === 'ArrowRight' ? 1 : ev.key === 'ArrowLeft' ? -1 : 0; if (!d) return;
+      var n = tabs[(i + d + tabs.length) % tabs.length]; n.focus(); show(n.dataset.view);
+    });
+  });
+
+  /* ---------- copy buttons (About) ---------- */
+  var copyMsg = $('#copyMsg');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'), function (b) {
+    b.addEventListener('click', function () {
+      var src = document.getElementById(b.dataset.copy), text = src.textContent.trim();
+      function done(ok) {
+        if (ok) { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1800); }
+        else {
+          var r = document.createRange(); r.selectNodeContents(src);
+          var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+          copyMsg.textContent = 'Selected. Press copy on your device to finish.';
+        }
+      }
+      try { navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); }); }
+      catch (e) { done(false); }
+    });
+  });
+
+  /* ---------- theme ---------- */
+  function readTheme() { try { var v = localStorage.getItem(LS_THEME); return v === 'light' || v === 'dark' ? v : 'system'; } catch (e) { return 'system'; } }
+  function applyTheme(m) {
+    var root = document.documentElement;
+    if (m === 'light' || m === 'dark') root.setAttribute('data-theme', m); else root.removeAttribute('data-theme');
+  }
+  var mode = readTheme();
+  if (mode !== 'system') applyTheme(mode);
+  Array.prototype.forEach.call(document.querySelectorAll('input[name=theme]'), function (r) {
+    r.checked = r.value === mode;
+    r.addEventListener('change', function () {
+      if (!r.checked) return;
+      applyTheme(r.value);
+      try { localStorage.setItem(LS_THEME, r.value); } catch (e) {}
+    });
+  });
+
+  /* ---------- Excel export (no libraries) ---------- */
+  /*XLSX-START*/
+  var CRC_T = (function () {
+    var t = new Uint32Array(256);
+    for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; }
+    return t;
+  })();
+  function crc32(b) { var c = 0xFFFFFFFF; for (var i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+
+  function zipStore(files) {
+    var enc = new TextEncoder(), parts = [], central = [], offset = 0;
+    files.forEach(function (f) {
+      var nm = enc.encode(f.name), crc = crc32(f.data), size = f.data.length;
+      var lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+      lh.setUint16(8, 0, true); lh.setUint16(10, 0, true); lh.setUint16(12, 33, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+      lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), nm, f.data);
+      var ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+      ch.setUint16(10, 0, true); ch.setUint16(12, 0, true); ch.setUint16(14, 33, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+      ch.setUint16(28, nm.length, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), nm);
+      offset += 30 + nm.length + size;
+    });
+    var cd = central.reduce(function (a, b) { return a + b.length; }, 0);
+    var end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, cd, true); end.setUint32(16, offset, true);
+    return new Blob(parts.concat(central, [new Uint8Array(end.buffer)]), { type: XLSX_MIME });
+  }
+
+  function xe(s) {
+    return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function buildXlsx(st, dateStr) {
+    var enc = new TextEncoder();
+    var amt = Math.max(0, st.amount || 0);
+    var n = st.rows.length;
+    var amounts = st.rows.map(function (r) { return round2(amt * r.pct / 100); });
+    var sumPct = st.rows.reduce(function (a, r) { return a + r.pct; }, 0);
+    var sumAmt = round2(amounts.reduce(function (a, b) { return a + b; }, 0));
+    var first = 8, last = first + n - 1, tot = last + 1, free = tot + 1;
+
+    function S(ref, text, s) { return '<c r="' + ref + '" t="inlineStr"' + (s ? ' s="' + s + '"' : '') + '><is><t xml:space="preserve">' + xe(text) + '</t></is></c>'; }
+    function N(ref, v, s) { return '<c r="' + ref + '"' + (s ? ' s="' + s + '"' : '') + '><v>' + v + '</v></c>'; }
+    function F(ref, f, v, s) { return '<c r="' + ref + '"' + (s ? ' s="' + s + '"' : '') + '><f>' + xe(f) + '</f><v>' + v + '</v></c>'; }
+    function R(r, cells) { return '<row r="' + r + '">' + cells.join('') + '</row>'; }
+
+    var rows = [];
+    rows.push(R(1, [S('A1', 'FinSplit budget split', 1)]));
+    rows.push(R(2, [S('A2', 'Generated ' + dateStr, 9)]));
+    rows.push(R(4, [S('A4', 'Total amount', 5), N('B4', amt, 3)]));
+    rows.push(R(5, [S('A5', 'Number of ways', 5), N('B5', n, 0)]));
+    rows.push(R(7, [S('A7', 'Category', 2), S('B7', 'Percentage', 2), S('C7', 'Amount', 2)]));
+    st.rows.forEach(function (r, i) {
+      var k = first + i;
+      rows.push(R(k, [
+        S('A' + k, r.name || 'Untitled', 0),
+        N('B' + k, +(+r.pct).toFixed(6), 4),
+        F('C' + k, 'ROUND($B$4*B' + k + '/100,2)', amounts[i], 3)
+      ]));
+    });
+    rows.push(R(tot, [
+      S('A' + tot, 'Total', 8),
+      F('B' + tot, 'SUM(B' + first + ':B' + last + ')', +sumPct.toFixed(6), 7),
+      F('C' + tot, 'SUM(C' + first + ':C' + last + ')', sumAmt, 6)
+    ]));
+    rows.push(R(free, [
+      S('A' + free, 'Unallocated (should be 0)', 9),
+      F('C' + free, 'ROUND($B$4-C' + tot + ',2)', round2(amt - sumAmt), 3)
+    ]));
+
+    var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<cols><col min="1" max="1" width="32" customWidth="1"/><col min="2" max="2" width="18" customWidth="1"/><col min="3" max="3" width="22" customWidth="1"/></cols>' +
+      '<sheetData>' + rows.join('') + '</sheetData></worksheet>';
+
+    var money = '&quot;' + xe(st.cur) + '&quot;#,##0.00';
+    var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<numFmts count="2"><numFmt numFmtId="164" formatCode="' + money + '"/><numFmt numFmtId="165" formatCode="0.00&quot;%&quot;"/></numFmts>' +
+      '<fonts count="5">' +
+      '<font><sz val="11"/><name val="Calibri"/></font>' +
+      '<font><b/><sz val="11"/><name val="Calibri"/></font>' +
+      '<font><b/><sz val="18"/><color rgb="FF0E7C66"/><name val="Calibri"/></font>' +
+      '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>' +
+      '<font><i/><sz val="10"/><color rgb="FF5B6B73"/><name val="Calibri"/></font>' +
+      '</fonts>' +
+      '<fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FF0E7C66"/><bgColor indexed="64"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFE8EFEA"/><bgColor indexed="64"/></patternFill></fill></fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>' +
+      '<border><left/><right/><top style="thin"><color rgb="FF10201A"/></top><bottom/><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+      '<cellXfs count="10">' +
+      '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+      '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '<xf numFmtId="0" fontId="3" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>' +
+      '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+      '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '<xf numFmtId="164" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>' +
+      '<xf numFmtId="165" fontId="1" fillId="3" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"/>' +
+      '<xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/>' +
+      '<xf numFmtId="0" fontId="4" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
+      '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+
+    var files = [
+      { name: '[Content_Types].xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>') },
+      { name: '_rels/.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>') },
+      { name: 'xl/workbook.xml', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Split" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>') },
+      { name: 'xl/_rels/workbook.xml.rels', data: enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>') },
+      { name: 'xl/styles.xml', data: enc.encode(styles) },
+      { name: 'xl/worksheets/sheet1.xml', data: enc.encode(sheet) }
+    ];
+    return zipStore(files);
+  }
+  /*XLSX-END*/
+
+  function today() {
+    var d = new Date(), z = function (x) { return String(x).padStart(2, '0'); };
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate());
+  }
+
+  var dlReady = (async function () {
+    try { return (window.claude && window.claude.use) ? await window.claude.use('downloads') : null; } catch (e) { return null; }
+  })();
+
+  function say(t, sticky) {
+    elMsg.textContent = t;
+    elMsg.dataset.custom = sticky ? '1' : '';
+    if (sticky) setTimeout(function () { elMsg.dataset.custom = ''; if (elMsg.textContent === t) elMsg.textContent = DL_DEFAULT; }, 6000);
+  }
+
+  elDl.addEventListener('click', async function () {
+    if (state.amount <= 0) return;
+    var d = today(), name = 'FinSplit-' + d + '.xlsx';
+    var blob;
+    try { blob = buildXlsx(state, d); } catch (e) { say('Could not build the file. Try again.', true); return; }
+    var dl = null;
+    try { dl = await Promise.race([dlReady, new Promise(function (r) { setTimeout(function () { r(null); }, 1500); })]); } catch (e) {}
+    if (dl && dl.save) {
+      try { await dl.save({ filename: name, data: blob }); say('Saved ' + name, true); }
+      catch (e) {
+        if (e && e.code === 'declined') say('Download cancelled.', true);
+        else if (e && e.code === 'host_unavailable') say('This app cannot save files. Open FinSplit in a browser to download.', true);
+        else say('Could not save the file. Try again.', true);
+      }
+      return;
+    }
+    try {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+      say('Downloaded ' + name, true);
+    } catch (e) { say('Could not save the file. Try again.', true); }
+  });
+
+  /* ---------- start ---------- */
+  elCur.value = state.cur;
+  buildRows();
+  refresh();
+})();
+</script>
+
+</html>
