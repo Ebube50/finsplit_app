@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0E7C66">
+<title>Get FinSplit for Android</title>
+<meta name="description" content="Download FinSplit, a free budgeting app that splits any amount by percentage and exports the plan to Excel.">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root {
+  --bg: #F2F6F3; --surface: #FFFFFF; --surface-2: #E8EFEA; --ink: #10201A; --muted: #4D6058;
+  --line: #CFDAD3; --accent: #0E7C66; --accent-ink: #FFFFFF; --accent-soft: #D5EDE5;
+  --warn: #8A5200; --warn-bg: #FAE9C8;
+  --font-display: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0B1310; --surface: #131E19; --surface-2: #1A2822; --ink: #E7F1EC; --muted: #9DB2A8;
+    --line: #27382F; --accent: #3DD6A8; --accent-ink: #06231A; --accent-soft: #16372C;
+    --warn: #F0B24B; --warn-bg: #352709; color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 16px; line-height: 1.55;
+  padding: 24px max(16px, env(safe-area-inset-left, 0px)) 56px; }
+.wrap { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+.brand { display: flex; align-items: center; gap: 12px; font-family: var(--font-display); font-weight: 700; font-size: 22px; }
+.brand img { width: 40px; height: 40px; border-radius: 10px; }
+h1 { font-family: var(--font-display); font-size: clamp(30px, 7vw, 42px); line-height: 1.1; letter-spacing: -0.02em; margin: 0; text-wrap: balance; }
+h2 { font-family: var(--font-display); font-size: 20px; margin: 0 0 10px; }
+p { margin: 0; color: var(--muted); }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 22px; }
+.btn { display: flex; align-items: center; justify-content: center; gap: 10px; background: var(--accent); color: var(--accent-ink);
+  text-decoration: none; font-weight: 600; font-size: 17px; border-radius: 14px; padding: 16px 20px; }
+.btn:hover { filter: brightness(1.06); }
+.alt { text-align: center; font-size: 14px; }
+.alt a, .card a { color: var(--accent); font-weight: 500; }
+.meta { font-size: 13px; text-align: center; }
+ol { margin: 0; padding: 0; list-style: none; counter-reset: s; display: flex; flex-direction: column; gap: 12px; }
+ol li { counter-increment: s; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; color: var(--muted); }
+ol li::before { content: counter(s); width: 30px; height: 30px; border-radius: 9px; background: var(--accent-soft); color: var(--accent);
+  font-weight: 700; display: grid; place-items: center; }
+ol strong { color: var(--ink); font-weight: 600; }
+.note { background: var(--warn-bg); color: var(--warn); border-radius: 12px; padding: 12px 14px; font-size: 14px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><img src="icons/icon-192.png" alt="" width="40" height="40">FinSplit</div>
+  <h1>Plan where your money goes</h1>
+  <p>FinSplit divides any amount into savings, investments, spending and more. Set each share as a percentage or an exact figure, then download your plan as an Excel sheet. It is free, and your numbers stay on your device.</p>
+
+  <a class="btn" id="apk" href="https://github.com/ebube50/finsplit_app/releases/latest/download/FinSplit.apk" rel="noopener">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0l-4-4m4 4l4-4M4 20h16"/></svg>
+    Download for Android
+  </a>
+  <p class="meta">Free · Android phones and tablets · Installs from a file</p>
+  <p class="alt">Prefer not to install? <a href="index.html">Use FinSplit in your browser</a></p>
+
+  <section class="card">
+    <h2>How to install</h2>
+    <ol>
+      <li><span><strong>Download the file.</strong> Tap the button above. Your browser may warn that APK files can be harmful. Choose to keep it.</span></li>
+      <li><span><strong>Open it.</strong> Tap the downloaded <strong>FinSplit.apk</strong> from your notifications or the Downloads folder.</span></li>
+      <li><span><strong>Allow the install.</strong> If Android asks, allow installs from this source (your browser or Files app) when prompted.</span></li>
+      <li><span><strong>Tap Install.</strong> Then open FinSplit from your home screen.</span></li>
+    </ol>
+  </section>
+
+  <p class="note">FinSplit is not on the Play Store yet, so your phone may show a warning from Play Protect. Choose <strong>Install anyway</strong> if you trust the source.</p>
+
+  <p class="meta">Made by Ebube Nnaemeka · Questions? ebubennaemeka@gmail.com</p>
+</div>
+<script src="analytics.js" defer></script>
+<script>
+document.getElementById('apk').addEventListener('click', function () {
+  try { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count({ path: 'download-apk', title: 'APK download', event: true }); } catch (e) {}
+});
+</script>
+</body>
+</html>
